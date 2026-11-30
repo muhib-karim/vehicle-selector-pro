@@ -77,13 +77,13 @@ group :development, :test do
   gem "factory_bot_rails", "~> 6.4"
   gem "faker", "~> 3.3"
   gem "rspec-rails", "~> 7.0"
-  gem "webmock", "~> 3.38"
+  gem "webmock", "~> 3.42"
 end
 
 group :development do
   gem "bullet", "~> 7.1"
   gem "listen", "~> 3.10"
-  gem "rubocop", "~> 1.92", require: false
+  gem "rubocop", "~> 1.93", require: false
   gem "rubocop-rails", "~> 2.38", require: false
   gem "rubocop-rspec", "~> 2.27", require: false
 end
