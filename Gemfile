@@ -9,6 +9,9 @@ ruby file: ".ruby-version"
 # Bundler reuses it instead of compiling (slim Docker image, Windows).
 gem "openssl", "3.3.3"
 
+# json >= 3.0 removed the quirks_mode option used by ActiveSupport::JSON (see dependabot.yml).
+gem "json", "< 3.0"
+
 gem "rails", "~> 8.0.5"
 
 # Shopify App Integration
