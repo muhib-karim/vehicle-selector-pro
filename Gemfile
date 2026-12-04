@@ -9,7 +9,7 @@ ruby file: ".ruby-version"
 # Bundler reuses it instead of compiling (slim Docker image, Windows).
 gem "openssl", "3.3.3"
 
-gem "rails", "~> 8.0", ">= 8.0.5.2"
+gem "rails", "~> 8.0.5"
 
 # Shopify App Integration
 gem "shopify_api", "~> 16.0"
@@ -80,7 +80,7 @@ group :development, :test do
 end
 
 group :development do
-  gem "bullet", "~> 7.1"
+  gem "bullet", "~> 8.3"
   gem "listen", "~> 3.10"
   gem "rubocop", "~> 1.93", require: false
   gem "rubocop-rails", "~> 2.38", require: false
