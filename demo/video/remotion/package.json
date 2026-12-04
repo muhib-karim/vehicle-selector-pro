@@ -15,5 +15,8 @@
   },
   "devDependencies": {
     "@types/react": "18.3.3"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }
