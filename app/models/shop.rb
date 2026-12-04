@@ -57,6 +57,8 @@ class Shop < ApplicationRecord
   def self.store(auth_session, *_args)
     shop = find_or_initialize_by(shopify_domain: auth_session.shop)
     shop.shopify_token = auth_session.access_token
+    scope_str = auth_session.scope.to_s
+    shop.access_scopes = scope_str if shop.has_attribute?(:access_scopes) && scope_str.present?
     shop.active = true
     shop.uninstalled_at = nil
     shop.save!

@@ -9,11 +9,11 @@ ruby file: ".ruby-version"
 # Bundler reuses it instead of compiling (slim Docker image, Windows).
 gem "openssl", "3.3.3"
 
-gem "rails", "~> 7.2.4"
+gem "rails", "~> 8.0", ">= 8.0.5.2"
 
 # Shopify App Integration
-gem "shopify_api", "~> 14.0"
-gem "shopify_app", "~> 22.0"
+gem "shopify_api", "~> 16.0"
+gem "shopify_app", "~> 23.0.3"
 
 # Multi-tenant and Identity
 gem "jwt", "~> 3.3"
@@ -55,7 +55,6 @@ gem "csv", "~> 3.3"
 gem "puma", "~> 7.2"
 
 # Asset pipeline & View styling
-gem "polaris_view_components", "~> 2.5"
 gem "rack-attack", "~> 6.7"
 gem "sprockets-rails", ">= 3.0.0"
 
