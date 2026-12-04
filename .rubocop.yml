@@ -80,3 +80,8 @@ Rails/Output:
   Exclude:
     - 'spec/**/*'
     - 'db/seeds.rb'
+
+# Optional query/filter params (params[:query], params[:range], params[:simulated_plan])
+# must remain nil-safe; mutations enforce strong parameters via require/permit.
+Rails/StrongParametersExpect:
+  Enabled: false

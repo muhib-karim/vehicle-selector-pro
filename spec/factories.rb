@@ -2,6 +2,7 @@ FactoryBot.define do
   factory :shop do
     sequence(:shopify_domain) { |n| "shop-#{n}.myshopify.com" }
     shopify_token { SecureRandom.hex(16) }
+    access_scopes { ShopifyApp.configuration.scope }
     name { "Test Shop" }
     active { true }
   end
