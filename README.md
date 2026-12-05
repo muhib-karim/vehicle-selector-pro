@@ -1,7 +1,21 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Vehicle Selector Pro" width="100%">
+<img src="docs/assets/brand/banner.png" alt="Vehicle Selector Pro" width="100%">
 
+
+
+<!-- vet-brand-kit:start -->
+<p align="center">
+  <img src="docs/assets/brand/logo.svg" alt="Vehicle Selector Pro logo" width="60" height="60">
+</p>
+
+<p align="center">
+  <a href="https://muhib-karim.github.io/vehicle-selector-pro/"><img src="docs/assets/brand/btn-site.svg" alt="Live Showcase"></a>
+  <a href="#quick-start"><img src="docs/assets/brand/btn-quickstart.svg" alt="Quickstart"></a>
+  <a href="#architecture"><img src="docs/assets/brand/btn-architecture.svg" alt="Architecture"></a>
+  <a href="SECURITY.md"><img src="docs/assets/brand/btn-security.svg" alt="Security"></a>
+</p>
+<!-- vet-brand-kit:end -->
 **Year / Make / Model / Trim / Engine fitment for Shopify stores**
 
 [![CI](https://github.com/muhib-karim/vehicle-selector-pro/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muhib-karim/vehicle-selector-pro/actions/workflows/ci.yml?query=branch%3Amain)
@@ -16,6 +30,13 @@
 </div>
 
 ---
+
+
+<!-- vet-poster:start -->
+<p align="center">
+  <img src="docs/assets/brand/poster.png" alt="Vehicle Selector Pro architecture overview" width="100%">
+</p>
+<!-- vet-poster:end -->
 
 ## What it is
 
