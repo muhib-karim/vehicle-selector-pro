@@ -12,7 +12,7 @@ gem "openssl", "3.3.3"
 # json >= 3.0 removed the quirks_mode option used by ActiveSupport::JSON (see dependabot.yml).
 gem "json", "< 3.0"
 
-gem "rails", "~> 8.0.5"
+gem "rails", "~> 8.1.4"
 
 # Shopify App Integration
 gem "shopify_api", "~> 16.0"
