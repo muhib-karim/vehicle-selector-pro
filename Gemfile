@@ -12,14 +12,14 @@ gem "openssl", "3.3.3"
 # json >= 3.0 removed the quirks_mode option used by ActiveSupport::JSON (see dependabot.yml).
 gem "json", "< 3.0"
 
-gem "rails", "~> 8.0.5"
+gem "rails", "~> 8.1.4"
 
 # Shopify App Integration
 gem "shopify_api", "~> 16.0"
 gem "shopify_app", "~> 23.0.3"
 
 # Multi-tenant and Identity
-gem "jwt", "~> 3.3"
+gem "jwt", "~> 3.4"
 
 # Timezone data (required on Windows & JRuby; Linux uses system zoneinfo)
 gem "tzinfo-data", platforms: %i[windows jruby]
@@ -48,7 +48,7 @@ gem "oj", "~> 3.17"
 gem "solid_cache", "~> 0.4"
 
 # HTTP Client for Shopify GraphQL & REST
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 gem "faraday-retry", "~> 2.0"
 
 # CSV parsing for ACES/PIES/Bulk fitment data
