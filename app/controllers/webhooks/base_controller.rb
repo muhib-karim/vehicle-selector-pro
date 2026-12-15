@@ -67,10 +67,7 @@ module Webhooks
 
       return head :unauthorized if secret.blank? || hmac_header.blank?
 
-      digest = OpenSSL::Digest.new("sha256")
-      calculated_hmac = Base64.strict_encode64(OpenSSL::HMAC.digest(digest, secret, request.raw_post))
-
-      return if ActiveSupport::SecurityUtils.secure_compare(calculated_hmac, hmac_header)
+      return if FitmentFast.verify_webhook_hmac(request.raw_post, hmac_header, secret)
 
       Rails.logger.warn("[Webhook Security] Invalid HMAC signature for topic: #{webhook_topic} from #{shop_domain}")
       head :unauthorized

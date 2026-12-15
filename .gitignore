@@ -106,3 +106,13 @@ demo/video/audio_tmp/
 # sent to the client separately, not part of the codebase)
 /out/
 .archify/
+
+# Rust native FFI build artifacts (never commit compiled binaries)
+rust/**/target/
+*.so
+*.dylib
+*.dll
+*.wasm
+*.node
+pkg/
+pkg-*/

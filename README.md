@@ -138,6 +138,8 @@ Environment variables. Local values go in `.env` (see [`.env.example`](.env.exam
 | `REDIS_URL` | Production | Sidekiq queues, and the cache store when set (Solid Cache otherwise) |
 | `SHOPIFY_BILLING_TEST` | Production | Only the literal `true` creates test charges. Unset or any other value creates real charges |
 | `SENTRY_DSN` | Optional | Error tracking; dormant when unset |
+| `VSP_DISABLE_RUST` | Optional | Set to `1` to force the 100%-parity pure-Ruby fallback instead of the native Rust `Fiddle` library |
+| `VSP_RUST_LIB_PATH` | Optional | Override path to compiled `libfitment_fast.{so,dylib,dll}` shared library |
 
 To install on a real store, see the [setup guide](docs/SETUP.md) and [merchant installation](docs/MERCHANT_INSTALL.md). This is a custom (unlisted) app, so it installs through a Shopify Partners distribution link.
 
@@ -209,6 +211,38 @@ Deeper diagrams, the data model, and request lifecycles are in [docs/ARCHITECTUR
 | Shopify | `shopify_app`, `shopify_api`, Theme App Extension (Liquid + JS), App Proxy, GraphQL Admin API |
 | Security | HMAC-SHA256 verification, Rack::Attack, ActiveRecord Encryption, CSP headers |
 | Deployment | Dockerfile + `fly.toml` (Fly.io) |
+| Native accel | Fat-LTO Rust C-ABI `cdylib` ([`rust/fitment-fast`](rust/fitment-fast/Cargo.toml)) via Ruby stdlib `Fiddle` + 100%-parity pure-Ruby fallback |
+
+### Native Rust C-ABI Acceleration (`rust/fitment-fast`)
+
+Heavy multi-tenant indexing, bulk CSV normalization/deduplication, OE cross-reference search, YMM hierarchy tree generation, and constant-time Shopify HMAC verification can be accelerated by the optional fat-LTO Rust C-ABI library [`rust/fitment-fast`](rust/fitment-fast/Cargo.toml) (C header: [`include/fitment_fast.h`](rust/fitment-fast/include/fitment_fast.h)), loaded directly via Ruby stdlib `Fiddle` with **zero extra gem dependencies**.
+
+When the shared library is not built or `VSP_DISABLE_RUST=1` is set, [`FitmentFast`](app/services/fitment_fast.rb) falls back transparently to a 100%-parity pure-Ruby implementation.
+
+```bash
+# Build native fat-LTO cdylib (gitignored under rust/fitment-fast/target/release/)
+cargo build --release --manifest-path rust/fitment-fast/Cargo.toml
+
+# Verify Rust tests, clippy, and dual-mode Ruby parity suite (zero Rails/Bundler deps)
+cargo test --release --manifest-path rust/fitment-fast/Cargo.toml
+cargo clippy --all-targets --manifest-path rust/fitment-fast/Cargo.toml -- -D warnings
+ruby spec/standalone/fitment_fast_parity_test.rb
+VSP_DISABLE_RUST=1 ruby spec/standalone/fitment_fast_parity_test.rb
+
+# Run reproducible benchmark with strict parity assertions
+ruby benchmarks/bench_rust_accel.rb
+```
+
+Measured on Linux x86_64 (`rustc 1.100.1`, `opt-level = 3, lto = "fat", codegen-units = 1`, Ruby 3.2.3, 8 vCPUs):
+
+| Benchmark | Pure Ruby | Rust FFI (`Fiddle`) | Speedup | Parity |
+|---|---:|---:|---:|:---:|
+| Fitment Index Build (30k rows, 10 shops) | 1705.88 ms | 226.26 ms | **7.54x** | PASS |
+| Fitment Search Batch (600 queries) | 94.10 ms | 72.26 ms | **1.30x** | PASS |
+| Global YMM Hierarchy Tree (30k index) | 330.21 ms | 19.28 ms | **17.12x** | PASS |
+| Bulk CSV Normalize + Dedup (12k rows) | 1631.12 ms | 188.47 ms | **8.65x** | PASS |
+| OE Part-Number Batch Search (25k x 200) | 1242.47 ms | 148.50 ms | **8.37x** | PASS |
+| Shopify App Proxy HMAC Batch (3k reqs) | 439.22 ms | 48.57 ms | **9.04x** | PASS |
 
 ## Testing
 
@@ -259,6 +293,8 @@ db/              schema, migrations, seeds (demo catalog), sample CSVs
 spec/            RSpec suites + App Proxy integration test + test_runner.rb
 docs/            setup, deployment, operations, API, architecture, privacy
 demo/, report/   screenshots, walkthrough videos, project report (published via Pages)
+rust/fitment-fast/   optional fat-LTO Rust C-ABI cdylib + C header (include/fitment_fast.h)
+benchmarks/      reproducible Rust FFI vs pure-Ruby parity benchmark (bench_rust_accel.rb)
 scripts/         link checker, report/demo generation helpers
 ```
 

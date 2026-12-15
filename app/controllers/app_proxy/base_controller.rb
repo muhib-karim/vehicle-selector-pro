@@ -1,3 +1,5 @@
+require "digest"
+
 module AppProxy
   class BaseController < ApplicationController
     before_action :verify_proxy_signature, unless: -> { Rails.env.development? && params[:skip_proxy_verify] == "true" }
@@ -53,7 +55,8 @@ module AppProxy
 
     def response_etag
       shop_version = FitmentSearchService.shop_version(current_shop.id)
-      [shop_version, current_shop.id, params.permit!.to_h.sort].join("|")
+      canonical = [shop_version, current_shop.id, request.query_parameters.sort].join("|")
+      Digest::SHA256.hexdigest(canonical)
     end
 
     def handle_standard_error(exception)

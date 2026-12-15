@@ -14,6 +14,7 @@
 
   const STORAGE_KEY_ACTIVE = 'vsp_active_vehicle';
   const STORAGE_KEY_GARAGE = 'vsp_customer_garage';
+  const MAX_CACHE_ENTRIES = 200;
   // On a real storefront, Shopify's App Proxy signs requests to
   // /apps/vehicle-selector. On the public /demo pages (served directly by the
   // Rails app, no proxy in between), the widget uses the read-only demo API.
@@ -36,7 +37,8 @@
     loadActiveVehicle() {
       try {
         const item = localStorage.getItem(STORAGE_KEY_ACTIVE);
-        return item ? JSON.parse(item) : null;
+        const parsed = item ? JSON.parse(item) : null;
+        return isValidVehicle(parsed) ? parsed : null;
       } catch (e) {
         return null;
       }
@@ -64,7 +66,8 @@
     loadGarage() {
       try {
         const list = localStorage.getItem(STORAGE_KEY_GARAGE);
-        return list ? JSON.parse(list) : [];
+        const parsed = list ? JSON.parse(list) : [];
+        return Array.isArray(parsed) ? parsed.filter(isValidVehicle).slice(0, 5) : [];
       } catch (e) {
         return [];
       }
@@ -114,7 +117,13 @@
         });
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const data = await res.json();
-        this.cache.set(url, data);
+        if (data && data.success) {
+          if (this.cache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = this.cache.keys().next().value;
+            if (oldestKey !== undefined) this.cache.delete(oldestKey);
+          }
+          this.cache.set(url, data);
+        }
         return data;
       } catch (err) {
         console.error(`[VSP] Failed fetching ${endpoint}:`, err);
@@ -141,10 +150,7 @@
       const garageDropdown = widget.querySelector('.vsp-garage-dropdown');
 
       // Populate Years
-      const yearsData = await this.fetchApi('years');
-      if (yearsData.success && yearsData.years) {
-        yearSelect.innerHTML = optionsHtml('Select Year', yearsData.years);
-      }
+      await this.populateYears(yearSelect);
 
       // Year Change Listener
       yearSelect.addEventListener('change', async () => {
@@ -250,12 +256,13 @@
 
           // Redirect to collection or search page with filter
           const filterParam = widget.dataset.filterParam || 'filter.v.m.custom.vehicle_fitment';
-          const collectionHandle = widget.dataset.collectionHandle || 'all';
+          const rawHandle = widget.dataset.collectionHandle || 'all';
+          const collectionHandle = /^[a-zA-Z0-9_-]+$/.test(rawHandle) ? rawHandle : 'all';
           const token = `${selected.year}|${selected.make.toLowerCase()}|${selected.model.toLowerCase()}`;
 
           // On the public demo site, results render at /demo/collection
           // (the Shopify /collections/... path only exists inside a theme).
-          const basePath = ON_DEMO_PAGE ? '/demo/collection' : `/collections/${collectionHandle}`;
+          const basePath = ON_DEMO_PAGE ? '/demo/collection' : `/collections/${encodeURIComponent(collectionHandle)}`;
           const targetUrl = `${basePath}?${encodeURIComponent(filterParam)}=${encodeURIComponent(token)}`;
           window.location.href = targetUrl;
         });
@@ -271,8 +278,8 @@
           if (trimSelect) this.resetSelect(trimSelect, 'Select Trim');
           if (engineSelect) this.resetSelect(engineSelect, 'Select Engine');
           if (searchBtn) searchBtn.disabled = true;
-          // Repopulate years
-          this.setupWidget(widget);
+          // Repopulate years without re-attaching duplicate event listeners
+          this.populateYears(yearSelect);
         });
       }
 
@@ -286,9 +293,17 @@
       }
     }
 
+    async populateYears(yearSelect) {
+      if (!yearSelect) return;
+      const yearsData = await this.fetchApi('years');
+      if (yearsData.success && yearsData.years) {
+        yearSelect.innerHTML = optionsHtml('Select Year', yearsData.years);
+      }
+    }
+
     resetSelect(selectElement, defaultText) {
       if (!selectElement) return;
-      selectElement.innerHTML = `<option value="">${defaultText}</option>`;
+      selectElement.innerHTML = `<option value="">${esc(defaultText)}</option>`;
       selectElement.value = '';
     }
 
@@ -436,6 +451,14 @@
 
   // Module-local helper (no Array.prototype patch: a global monkey-patch
   // could collide with the merchant theme or other apps on the storefront).
+  function isValidVehicle(v) {
+    return Boolean(
+      v && typeof v === 'object' &&
+      v.year !== undefined && v.year !== null &&
+      typeof v.make === 'string' && typeof v.model === 'string'
+    );
+  }
+
   function compactBlank(arr) {
     return arr.filter(item => item !== null && item !== undefined && item !== '');
   }

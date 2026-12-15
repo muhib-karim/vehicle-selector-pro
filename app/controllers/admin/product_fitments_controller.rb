@@ -6,11 +6,11 @@ module Admin
       @fitments = current_shop.vehicle_product_fitments.includes(:vehicle)
 
       if params[:query].present?
-        q = "%#{params[:query].strip.downcase}%"
+        q = "%#{VehicleProductFitment.sanitize_sql_like(params[:query].strip.downcase)}%"
         @fitments = @fitments.joins("LEFT JOIN vehicles ON vehicles.id = vehicle_product_fitments.vehicle_id")
-                             .where("LOWER(product_title) LIKE :q OR LOWER(sku) LIKE :q OR " \
-                                    "LOWER(product_handle) LIKE :q OR LOWER(vehicles.make) LIKE :q OR " \
-                                    "LOWER(vehicles.model) LIKE :q", q: q)
+                             .where("LOWER(product_title) LIKE :q ESCAPE '\\' OR LOWER(sku) LIKE :q ESCAPE '\\' OR " \
+                                    "LOWER(product_handle) LIKE :q ESCAPE '\\' OR LOWER(vehicles.make) LIKE :q ESCAPE '\\' OR " \
+                                    "LOWER(vehicles.model) LIKE :q ESCAPE '\\'", q: q)
       end
 
       if params[:fitment_type].present?
@@ -76,7 +76,7 @@ module Admin
     def bulk_assign
       product_id = params[:product_id]
       product_title = params[:product_title]
-      vehicle_ids = params[:vehicle_ids] || []
+      vehicle_ids = Array(params[:vehicle_ids]).filter_map { |id| id.to_s.strip.match?(/\A\d+\z/) ? id.to_i : nil }.uniq.first(500)
 
       if product_id.blank? || vehicle_ids.empty?
         return redirect_to new_admin_product_fitment_path,

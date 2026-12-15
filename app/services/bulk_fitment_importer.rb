@@ -20,36 +20,34 @@ class BulkFitmentImporter
               shop
             end
     @file_content = self.class.normalize(file_content)
-    @results = { success_count: 0, error_count: 0, errors: [], product_ids: Set.new }
+    @results = { success_count: 0, error_count: 0, duplicates_removed: 0, errors: [], product_ids: Set.new }
   end
 
   def import!
-    csv = CSV.parse(file_content, headers: true, header_converters: ->(h) { h.to_s.strip.downcase })
+    parsed = FitmentFast.normalize_dedup_csv(file_content)
+    return fail_import(parsed[:fatal_error]) unless parsed[:ok]
 
-    # Validate minimal headers
-    headers = csv.headers.compact
-    unless headers.intersect?(%w[product_id product_handle sku])
-      return fail_import("CSV must contain at least one of: 'product_id', 'product_handle', or 'sku'")
+    @results[:duplicates_removed] = parsed[:duplicates_removed]
+    @results[:errors].concat(parsed[:errors])
+    @results[:error_count] += parsed[:error_count]
+
+    parsed[:rows].each_with_index do |row, index|
+      persist_normalized_row(row, index + 2)
     end
 
-    csv.each_with_index do |row, index|
-      line_num = index + 2
-      process_row(row, line_num)
-    end
-
-    # Enqueue metafield sync for affected products
-    if @results[:product_ids].any? && defined?(Metafields::BatchSyncJob)
-      Metafields::BatchSyncJob.perform_later(@shop.id, @results[:product_ids].to_a)
-    end
-
+    enqueue_metafield_sync
     @results
-  rescue CSV::MalformedCSVError => e
-    fail_import("Malformed CSV: #{e.message}")
   rescue StandardError => e
     fail_import("Unexpected error: #{e.message}")
   end
 
   private
+
+  def enqueue_metafield_sync
+    return unless @results[:product_ids].any? && defined?(Metafields::BatchSyncJob)
+
+    Metafields::BatchSyncJob.perform_later(@shop.id, @results[:product_ids].to_a)
+  end
 
   # A whole-file failure counts as an error like a bad row does, so callers
   # that check error_count never report a rejected file as a clean import.
@@ -59,87 +57,67 @@ class BulkFitmentImporter
     @results
   end
 
-  # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity -- legacy row parser; covered by bulk_fitment_importer_spec, refactor deferred
-  def process_row(row, line_num)
-    product_id = row["product_id"].presence || row["product_handle"].presence || row["sku"].presence
-    if product_id.blank?
-      @results[:errors] << "Row #{line_num}: Missing product identifier"
-      @results[:error_count] += 1
-      return
+  def persist_normalized_row(row, line_num)
+    if row[9]
+      save_universal_fitment(row)
+    else
+      save_specific_fitment(row)
     end
-
-    is_universal = %w[true 1 yes y universal].include?(row["universal"].to_s.downcase)
-
-    if is_universal
-      fitment = @shop.vehicle_product_fitments.find_or_initialize_by(
-        product_id: product_id,
-        universal_fit: true
-      )
-      fitment.product_handle = row["product_handle"] if row["product_handle"].present?
-      fitment.product_title = row["product_title"] if row["product_title"].present?
-      fitment.sku = row["sku"] if row["sku"].present?
-      # Keep the image already synced from Shopify when the CSV has no image column.
-      fitment.product_image = row["image"].presence || row["image_url"].presence || fitment.product_image
-      fitment.fitment_notes = row["notes"] || row["fitment_notes"]
-      fitment.position = row["position"]
-      fitment.save!
-
-      @results[:success_count] += 1
-      @results[:product_ids] << product_id
-      return
-    end
-
-    year = row["year"].to_i
-    make = row["make"].to_s.strip
-    model = row["model"].to_s.strip
-    trim = row["trim"].to_s.strip.presence
-    engine = row["engine"].to_s.strip.presence
-
-    if year <= 0 || make.blank? || model.blank?
-      @results[:errors] << "Row #{line_num}: Non-universal fitment requires Year, Make, and Model"
-      @results[:error_count] += 1
-      return
-    end
-
-    # Find or create vehicle if model exists
-    vehicle = nil
-    if defined?(Vehicle)
-      vehicle = find_or_create_vehicle(
-        year: year, make: make, model: model, trim: trim, engine: engine,
-        row: row
-      )
-    end
-
-    # Create fitment
-    fitment = @shop.vehicle_product_fitments.find_or_initialize_by(
-      product_id: product_id,
-      vehicle: vehicle
-    )
-    fitment.product_handle = row["product_handle"] if row["product_handle"].present?
-    fitment.product_title = row["product_title"] if row["product_title"].present?
-    fitment.sku = row["sku"] if row["sku"].present?
-    # Keep the image already synced from Shopify when the CSV has no image column.
-    fitment.product_image = row["image"].presence || row["image_url"].presence || fitment.product_image
-    fitment.universal_fit = false
-    fitment.fitment_type = row["fitment_type"].presence || "direct_fit"
-    fitment.fitment_notes = row["notes"] || row["fitment_notes"]
-    fitment.position = row["position"]
-    fitment.save!
-
-    @results[:success_count] += 1
-    @results[:product_ids] << product_id
   rescue StandardError => e
     @results[:errors] << "Row #{line_num}: #{e.message}"
     @results[:error_count] += 1
   end
 
+  def save_universal_fitment(row)
+    product_id = row[0]
+    fitment = @shop.vehicle_product_fitments.find_or_initialize_by(product_id: product_id, universal_fit: true)
+    assign_common_attributes(fitment, row)
+    fitment.save!
+    @results[:success_count] += 1
+    @results[:product_ids] << product_id
+  end
+
+  def save_specific_fitment(row)
+    product_id = row[0]
+    vehicle = resolve_vehicle(row)
+    fitment = @shop.vehicle_product_fitments.find_or_initialize_by(product_id: product_id, vehicle: vehicle)
+    assign_common_attributes(fitment, row)
+    fitment.universal_fit = false
+    fitment.fitment_type = row[10].empty? ? "direct_fit" : row[10]
+    fitment.save!
+    @results[:success_count] += 1
+    @results[:product_ids] << product_id
+  end
+
+  def assign_common_attributes(fitment, row)
+    fitment.product_handle = row[1] unless row[1].empty?
+    fitment.product_title = row[2] unless row[2].empty?
+    fitment.sku = row[3] unless row[3].empty?
+    # Keep the image already synced from Shopify when the CSV has no image column.
+    fitment.product_image = row[13] unless row[13].empty?
+    fitment.fitment_notes = row[11].empty? ? nil : row[11]
+    fitment.position = row[12].empty? ? nil : row[12]
+  end
+
+  def resolve_vehicle(row)
+    return nil unless defined?(Vehicle)
+
+    find_or_create_vehicle(
+      year: row[4], make: row[5], model: row[6],
+      trim: row[7].empty? ? nil : row[7],
+      engine: row[8].empty? ? nil : row[8],
+      drivetrain: row[14].empty? ? nil : row[14],
+      body_style: row[15].empty? ? nil : row[15]
+    )
+  end
+
   # find_or_create_by! can lose a concurrent-insert race on the unique YMMTE
   # index (validation passes, INSERT raises RecordInvalid). When that happens
   # the vehicle exists — look it up again instead of failing the row.
-  def find_or_create_vehicle(year:, make:, model:, trim:, engine:, row:)
+  def find_or_create_vehicle(year:, make:, model:, trim:, engine:, drivetrain:, body_style:)
     Vehicle.find_or_create_by!(year: year, make: make, model: model, trim: trim, engine: engine) do |v|
-      v.drivetrain = row["drivetrain"].to_s.strip.presence
-      v.body_style = row["body_style"].to_s.strip.presence
+      v.drivetrain = drivetrain
+      v.body_style = body_style
       v.active = true
     end
   rescue ActiveRecord::RecordInvalid

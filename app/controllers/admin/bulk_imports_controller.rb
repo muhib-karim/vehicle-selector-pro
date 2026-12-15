@@ -1,5 +1,6 @@
 module Admin
   class BulkImportsController < BaseController
+    MAX_CSV_BYTES = 10 * 1024 * 1024
     def index
       @recent_fitments_count = current_shop.vehicle_product_fitments.count
     end
@@ -14,6 +15,10 @@ module Admin
                     else
                       params[:csv_raw_text]
                     end
+
+      if csv_content.to_s.bytesize > MAX_CSV_BYTES
+        return redirect_to admin_bulk_imports_path, alert: "CSV file exceeds the 10 MB upload limit."
+      end
       # Gate bulk imports on the shop's plan ceiling. A paid tier raises the
       # limit; the free tier is capped so the import is rejected upfront rather
       # than partially applied.
@@ -59,7 +64,7 @@ module Admin
     # ceiling. The check is conservative (counts all lines) and rejects the
     # whole import upfront rather than partially applying it.
     def over_plan_limit?(shop, csv_content)
-      import_size = csv_content.lines.count - 1
+      import_size = [csv_content.to_s.lines.count - 1, 0].max
       shop.vehicle_product_fitments.count + import_size > shop.planned_fitment_limit
     end
   end

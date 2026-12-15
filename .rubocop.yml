@@ -21,6 +21,7 @@ AllCops:
     - 'node_modules/**/*'
     - 'tmp/**/*'
     - 'vendor/**/*'
+    - 'rust/**/*'
 
 # Windows checkout keeps CRLF; don't fight it.
 Layout/EndOfLine:
@@ -43,16 +44,19 @@ Metrics/BlockLength:
   Exclude:
     - 'config/routes.rb'
     - 'spec/**/*'
+    - 'benchmarks/**/*'
 
 Metrics/MethodLength:
   Max: 35
   Exclude:
     - 'spec/**/*'
+    - 'benchmarks/**/*'
 
 Metrics/AbcSize:
   Max: 50
   Exclude:
     - 'spec/**/*'
+    - 'benchmarks/**/*'
 
 Metrics/CyclomaticComplexity:
   Max: 14
@@ -80,6 +84,7 @@ Rails/Output:
   Exclude:
     - 'spec/**/*'
     - 'db/seeds.rb'
+    - 'benchmarks/**/*'
 
 # Optional query/filter params (params[:query], params[:range], params[:simulated_plan])
 # must remain nil-safe; mutations enforce strong parameters via require/permit.

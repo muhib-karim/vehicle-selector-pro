@@ -128,7 +128,30 @@ function assertEscaped(html, where) {
   await settle();
   assert.strictEqual(page.requests.filter(r => r === 'years').length, 1, 'widget initialised more than once');
 
-  console.log('vehicle-selector.js: 4 checks passed');
+  // 5. Clicking Reset repopulates years without stacking duplicate listeners.
+  page = buildPage();
+  load(page.sandbox);
+  await settle();
+  await page.selects['.vsp-btn-reset'].fire('click');
+  await settle();
+  await page.selects['.vsp-btn-reset'].fire('click');
+  await settle();
+  const makesBefore = page.requests.filter(r => r === 'makes').length;
+  page.selects['.vsp-select-year'].value = '2024';
+  await page.selects['.vsp-select-year'].fire('change');
+  await settle();
+  assert.strictEqual(
+    page.requests.filter(r => r === 'makes').length - makesBefore,
+    1,
+    'reset button stacked duplicate change listeners on yearSelect'
+  );
+
+  // 6. Corrupted localStorage entries are safely ignored instead of crashing.
+  page = buildPage({ activeVehicle: { bad: true }, garage: ['not-an-object', { year: 2024 }] });
+  load(page.sandbox);
+  await settle();
+
+  console.log('vehicle-selector.js: 6 checks passed');
 })().catch(error => {
   console.error(error.message);
   process.exit(1);

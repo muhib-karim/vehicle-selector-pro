@@ -44,6 +44,11 @@
   .btn:hover { filter:brightness(.92); }
   .btn.ghost { color:var(--ink); background:var(--surface); border:1px solid var(--ghost-line); }
   a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; border-radius:8px; }
+  .bench-table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  .bench-table th, .bench-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .bench-table th { color:var(--muted); font-weight:700; text-transform:uppercase; font-size:11px; letter-spacing:.06em; }
+  .bench-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .bench-table td.speedup { text-align:right; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; }
   .meta { margin-top:48px; border-top:1px solid var(--line); padding-top:20px;
           color:var(--muted); font-size:13px; line-height:1.8; }
   .meta b { color:var(--ink); }
@@ -108,6 +113,35 @@
       <p class="file">Click through the demo</p>
       <p class="desc">Step through every storefront and admin screen at your own pace.</p>
       <a class="btn ghost" href="demo/index.html">Start walkthrough</a>
+    </div>
+  </div>
+
+  <h2>Native Rust Acceleration &amp; Audit Hardening</h2>
+  <div class="card">
+    <div class="type">Fat-LTO Rust C-ABI (libfitment_fast) &middot; Ruby Fiddle &middot; 100% Pure-Ruby Fallback</div>
+    <p class="file">Zero extra gem dependencies &mdash; toggleable via <code>VSP_DISABLE_RUST=1</code></p>
+    <p class="desc">Multi-tenant YMMTE indexing, global hierarchy trees, RFC-4180 bulk CSV normalization &amp; deduplication, shop-scoped OE cross-reference search, and constant-time Shopify HMAC verification &mdash; backed by full parity assertions and security hardening across App Proxy, admin search, Markdown rendering, and the storefront widget.</p>
+    <table class="bench-table" aria-label="Rust FFI versus Pure-Ruby benchmark results">
+      <thead>
+        <tr>
+          <th>Workload</th>
+          <th style="text-align:right">Pure Ruby</th>
+          <th style="text-align:right">Rust FFI</th>
+          <th style="text-align:right">Speedup</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Fitment Index Build (30k rows, 10 shops)</td><td class="num">1705.88 ms</td><td class="num">226.26 ms</td><td class="speedup">7.54&times;</td></tr>
+        <tr><td>Fitment Search Batch (600 queries)</td><td class="num">94.10 ms</td><td class="num">72.26 ms</td><td class="speedup">1.30&times;</td></tr>
+        <tr><td>Global YMM Hierarchy Tree (30k index)</td><td class="num">330.21 ms</td><td class="num">19.28 ms</td><td class="speedup">17.12&times;</td></tr>
+        <tr><td>Bulk CSV Normalize + Dedup (12k rows)</td><td class="num">1631.12 ms</td><td class="num">188.47 ms</td><td class="speedup">8.65&times;</td></tr>
+        <tr><td>OE Part-Number Batch Search (25k &times; 200)</td><td class="num">1242.47 ms</td><td class="num">148.50 ms</td><td class="speedup">8.37&times;</td></tr>
+        <tr><td>Shopify App Proxy HMAC Batch (3k reqs)</td><td class="num">439.22 ms</td><td class="num">48.57 ms</td><td class="speedup">9.04&times;</td></tr>
+      </tbody>
+    </table>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:18px;">
+      <a class="btn" href="https://github.com/muhib-karim/vehicle-selector-pro/tree/main/rust/fitment-fast">Inspect Rust Crate</a>
+      <a class="btn ghost" href="https://github.com/muhib-karim/vehicle-selector-pro/blob/main/benchmarks/bench_rust_accel.rb">View Benchmark Script</a>
     </div>
   </div>
 

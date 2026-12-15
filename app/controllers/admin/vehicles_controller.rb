@@ -10,9 +10,11 @@ module Admin
       @vehicles = @vehicles.by_model(params[:model]) if params[:model].present?
 
       if params[:query].present?
-        q = "%#{params[:query].strip.downcase}%"
+        q = "%#{Vehicle.sanitize_sql_like(params[:query].strip.downcase)}%"
         @vehicles = @vehicles.where(
-          "LOWER(make) LIKE :q OR LOWER(model) LIKE :q OR LOWER(trim) LIKE :q OR LOWER(engine) LIKE :q", q: q
+          "LOWER(make) LIKE :q ESCAPE '\\' OR LOWER(model) LIKE :q ESCAPE '\\' OR " \
+          "LOWER(trim) LIKE :q ESCAPE '\\' OR LOWER(engine) LIKE :q ESCAPE '\\'",
+          q: q
         )
       end
 

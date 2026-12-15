@@ -96,7 +96,7 @@ class FitmentSearchService
     offset = (page - 1) * limit
 
     vehicle_ids = matching_vehicle_ids(year: year, make: make, model: model, trim: trim, engine: engine)
-    total_ids = matching_product_ids(vehicle_ids)
+    total_count = matching_product_count(vehicle_ids)
     paged_ids = matching_product_ids(vehicle_ids, limit: limit, offset: offset)
 
     products = build_products(paged_ids)
@@ -114,7 +114,7 @@ class FitmentSearchService
         engine: engine,
         display_name: [year, make, model, trim, engine].compact_blank.join(" ")
       },
-      total_count: total_ids.size,
+      total_count: total_count,
       page: page,
       page_size: limit,
       product_ids: paged_ids,
@@ -228,16 +228,21 @@ class FitmentSearchService
   # appears only once. When limit/offset are given the UNION itself is
   # paginated in SQL, so a page request never materializes the whole catalog
   # just to pick a slice.
+  def matching_fitments_scope(vehicle_ids)
+    base = @shop.vehicle_product_fitments
+    base.where(vehicle_id: vehicle_ids).or(base.universal)
+  end
+
+  def matching_product_count(vehicle_ids)
+    matching_fitments_scope(vehicle_ids).distinct.count(:product_id)
+  end
+
   def matching_product_ids(vehicle_ids, limit: nil, offset: nil)
     # OR-combined query: specific fitments for the vehicle UNION universal
     # fitments, deduped and ordered deterministically. `.or` works on both
     # SQLite (dev/test) and Postgres (prod); LIMIT/OFFSET keep page requests
     # from materializing the whole catalog in Ruby.
-    base = @shop.vehicle_product_fitments
-    specific = base.where(vehicle_id: vehicle_ids)
-    universal = base.universal
-    combined = specific.or(universal).distinct.order(:product_id)
-
+    combined = matching_fitments_scope(vehicle_ids).distinct.order(:product_id)
     combined = combined.limit(limit) if limit
     combined = combined.offset(offset) if offset
     combined.pluck(:product_id)

@@ -12,26 +12,7 @@ class VehicleHierarchyService
   end
 
   def self.build_full_tree
-    tree = {}
-    Vehicle.active.order(year: :desc, make: :asc, model: :asc).find_each do |veh|
-      tree[veh.year] ||= {}
-      tree[veh.year][veh.make] ||= {}
-      tree[veh.year][veh.make][veh.model] ||= { trims: [], engines: [] }
-
-      tree[veh.year][veh.make][veh.model][:trims] << veh.trim if veh.trim.present?
-      tree[veh.year][veh.make][veh.model][:engines] << veh.engine if veh.engine.present?
-    end
-
-    # De-duplicate arrays
-    tree.each_value do |makes|
-      makes.each_value do |models|
-        models.each_value do |specs|
-          specs[:trims].uniq!
-          specs[:engines].uniq!
-        end
-      end
-    end
-
-    tree
+    rows = Vehicle.active.pluck(:year, :make, :model, :trim, :engine)
+    FitmentFast.build_ymm_tree(rows)
   end
 end

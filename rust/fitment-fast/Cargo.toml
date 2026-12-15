@@ -1,0 +1,25 @@
+[package]
+name = "fitment-fast"
+version = "0.1.0"
+edition = "2021"
+description = "Fat-LTO Rust C-ABI accelerator for Vehicle Selector Pro fitment indexing, bulk CSV normalization/deduplication, OE cross-reference search, and Shopify HMAC verification"
+license = "MIT"
+
+[lib]
+name = "fitment_fast"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22"
+hmac = "0.12"
+rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

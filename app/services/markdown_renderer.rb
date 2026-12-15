@@ -3,8 +3,17 @@
 # bold and links. Content is HTML-escaped before conversion so the document
 # can never inject markup into the page.
 class MarkdownRenderer
+  SAFE_LINK_SCHEME = %r{\A(?:https?://|mailto:|#|/(?!/))}i
+  HTML_ESCAPES = {
+    "&" => "&amp;",
+    "<" => "&lt;",
+    ">" => "&gt;",
+    '"' => "&quot;",
+    "'" => "&#39;"
+  }.freeze
+
   def initialize(markdown)
-    @text = markdown.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
+    @text = markdown.to_s.gsub(/[&<>"']/, HTML_ESCAPES)
   end
 
   def to_html
@@ -29,7 +38,13 @@ class MarkdownRenderer
 
   def linkify(text)
     text.gsub(/\[(.+?)\]\((.+?)\)/) do
-      %(<a href="#{Regexp.last_match(2)}" target="_blank" rel="noopener">#{Regexp.last_match(1)}</a>)
+      label = Regexp.last_match(1)
+      href = Regexp.last_match(2).strip
+      if href.match?(SAFE_LINK_SCHEME)
+        %(<a href="#{href}" target="_blank" rel="noopener noreferrer">#{label}</a>)
+      else
+        label
+      end
     end
   end
 
@@ -71,7 +86,9 @@ class MarkdownRenderer
   end
 
   def render_table(rows)
-    body = rows.grep_v(/\|[- ]+\|/)
+    body = rows.grep_v(/\|[- :]+\|/)
+    return "" if body.empty?
+
     cells = ->(row) { row.split("|").map(&:strip).reject(&:empty?) }
     thead = "<thead><tr>#{cells.call(body.first).map { |c| "<th>#{c}</th>" }.join}</tr></thead>"
     tbody = "<tbody>#{body.drop(1).map { |r| "<tr>#{cells.call(r).map { |c| "<td>#{c}</td>" }.join}</tr>" }.join}</tbody>"

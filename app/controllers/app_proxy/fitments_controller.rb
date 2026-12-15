@@ -46,10 +46,12 @@ module AppProxy
     # Records both the overall total and a per-make breakout so the admin
     # dashboard can show checks/fits by make.
     def record_analytics(fitment_result)
-      outcome = if fitment_result[:fits]
+      outcome = if fitment_result[:fitment_type] == "universal"
+                  "universal"
+                elsif fitment_result[:fits]
                   "fits"
                 else
-                  (fitment_result[:fitment_type] == "universal" ? "universal" : "no_fit")
+                  "no_fit"
                 end
       Vehicles::RecordFitmentAnalyticJob.perform_later(shop_id: current_shop.id, metric: "checks")
       Vehicles::RecordFitmentAnalyticJob.perform_later(shop_id: current_shop.id, metric: outcome)

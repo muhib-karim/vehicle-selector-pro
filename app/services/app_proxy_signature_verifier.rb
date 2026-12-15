@@ -1,5 +1,4 @@
 require "openssl"
-require "active_support/security_utils"
 
 class AppProxySignatureVerifier
   def self.valid?(query_params, secret = ShopifyApp.configuration.secret)
@@ -17,22 +16,23 @@ class AppProxySignatureVerifier
     provided_signature = @params["signature"] || @params[:signature]
     return false if provided_signature.blank?
 
-    calculated_signature = calculate_signature
-    ActiveSupport::SecurityUtils.secure_compare(provided_signature.to_s, calculated_signature.to_s)
+    FitmentFast.verify_proxy_signature(canonical_message, provided_signature.to_s, @secret)
   end
 
   def calculate_signature
+    OpenSSL::HMAC.hexdigest(OpenSSL::Digest.new("sha256"), @secret, canonical_message)
+  end
+
+  private
+
+  def canonical_message
     # Step 1: Remove 'signature' and routing params if present
     filtered = @params.reject { |k, _| %w[signature action controller format].include?(k.to_s) }
 
     # Step 2: Sort parameters alphabetically by key and join as key=value
-    sorted_pairs = filtered.sort_by { |k, _| k.to_s }.map do |k, v|
+    filtered.sort_by { |k, _| k.to_s }.map do |k, v|
       value_str = v.is_a?(Array) ? v.join(",") : v.to_s
       "#{k}=#{value_str}"
-    end
-
-    # Step 3: Compute HMAC-SHA256 hex digest
-    message = sorted_pairs.join
-    OpenSSL::HMAC.hexdigest(OpenSSL::Digest.new("sha256"), @secret, message)
+    end.join
   end
 end

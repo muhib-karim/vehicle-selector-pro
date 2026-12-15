@@ -2,6 +2,29 @@
 
 All notable changes to Vehicle Selector Pro are documented here.
 
+## [Unreleased]
+
+Security & correctness audit pass plus optional fat-LTO Rust C-ABI acceleration via Ruby stdlib `Fiddle`.
+
+### Added
+- **Fat-LTO Rust C-ABI accelerator (`rust/fitment-fast`)** with C99 header (`rust/fitment-fast/include/fitment_fast.h`), loaded from Ruby via stdlib `Fiddle` (zero additional gem dependencies) and wired through `FitmentFast` (`app/services/fitment_fast.rb` and `app/services/fitment_fast/*`) with an automatic 100%-parity pure-Ruby fallback toggled via `VSP_DISABLE_RUST=1`.
+- Accelerated hot paths wired into `BulkFitmentImporter`, `VehicleHierarchyService`, `AppProxySignatureVerifier`, and `Webhooks::BaseController`, delivering **1.30x–17.12x** speedups across multi-tenant YMMTE index build (7.54x), batch fitment search (1.30x), global YMM hierarchy tree generation (17.12x), RFC-4180 bulk CSV normalization & deduplication (8.65x), shop-scoped OE part-number cross-reference batch search (8.37x), and Shopify App Proxy HMAC batch verification (9.04x).
+- **Standalone dual-mode Minitest suite** (`spec/standalone/fitment_fast_parity_test.rb`) verifying strict Rust-vs-Ruby parity, multi-tenant isolation, `VSP_DISABLE_RUST=1` toggle, and audit regressions with zero Rails/Bundler dependencies.
+- **Reproducible benchmark** (`benchmarks/bench_rust_accel.rb`) comparing native `Fiddle` Rust against the pure-Ruby fallback with strict parity assertions on every kernel.
+
+### Security & Fixed
+- **`MarkdownRenderer` XSS hardening**: HTML-escape `"` and `'` alongside `&`/`<`/`>`, restrict links to safe schemes (`https://`, `http://`, `mailto:`, `#`, single-slash `/`), add `rel="noopener noreferrer"`, and guard separator-only tables against `NoMethodError`.
+- **Admin SQL `LIKE` wildcard escaping**: sanitize search queries with `sanitize_sql_like` + `ESCAPE '\'` in `Admin::VehiclesController`, `Admin::ProductFitmentsController`, and `Admin::OeNumbersController`.
+- **Admin CSV & bulk hardening**: added UTF-8 BOM stripping, case-insensitive headers, `CSV::MalformedCSVError` handling, and 10 MB upload caps to `Admin::OeNumbersController#import` and `Admin::BulkImportsController#create`; clamped `over_plan_limit?` `import_size >= 0`; validated and capped integer `vehicle_ids` in `Admin::ProductFitmentsController#bulk_assign`.
+- **App Proxy hardening & scalability**: replaced `params.permit!` in `AppProxy::BaseController#response_etag` with a SHA-256 digest over `request.query_parameters.sort`; capped `AppProxy::GarageController` to 50 active integer vehicle IDs; replaced full-catalog `product_id` pluck in `FitmentSearchService#search_products` with SQL `COUNT(DISTINCT product_id)`.
+- **Analytics universal metric fix**: `AppProxy::FitmentsController#record_analytics` now checks `fitment_type == "universal"` before `fits` so universal fitment checks record under the `"universal"` metric instead of being shadowed by `"fits"`.
+- **Storefront widget (`vehicle-selector.js`)**: fixed exponential duplicate event listener stacking when clicking Reset (extracted `populateYears()`), bounded API cache (`MAX_CACHE_ENTRIES = 200`) while skipping failed responses, validated `localStorage` vehicle/garage shapes, and sanitized `collectionHandle`. Expanded `scripts/check_vehicle_selector.js` to 6 automated checks.
+
+### Verification
+- `cargo clippy --all-targets -- -D warnings`: 0 warnings; `cargo test --release`: 5 passed, 0 failed; `gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only`: clean.
+- Dual-mode Ruby parity & audit suite: 12 runs, 321 assertions (Rust `Fiddle`) and 12 runs, 322 assertions (`VSP_DISABLE_RUST=1` pure Ruby), 0 failures, 0 errors, 0 skips.
+- `node --check` + `node scripts/check_vehicle_selector.js`: 6 checks passed; `python3 scripts/check_links.py`: 0 problems.
+
 ## [1.4.0] - 2026-10-22
 
 CI repair and release-readiness pass. v1.4.0 follows v1.3.0; the existing

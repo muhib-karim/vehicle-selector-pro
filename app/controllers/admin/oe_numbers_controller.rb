@@ -3,12 +3,16 @@ module Admin
   # merchant cross-reference their products against factory part numbers so
   # shoppers can search by the OE number printed on the part they already own.
   class OeNumbersController < BaseController
+    MAX_CSV_BYTES = 10 * 1024 * 1024
+
     def index
       @oe_numbers = current_shop.oe_numbers.includes(:shop)
 
       if params[:query].present?
-        q = "%#{params[:query].strip.upcase}%"
-        @oe_numbers = @oe_numbers.where("oe_number LIKE :q OR UPPER(product_id) LIKE :q", q: q)
+        q = "%#{OeNumber.sanitize_sql_like(params[:query].strip.upcase)}%"
+        @oe_numbers = @oe_numbers.where(
+          "oe_number LIKE :q ESCAPE '\\' OR UPPER(product_id) LIKE :q ESCAPE '\\'", q: q
+        )
       end
 
       @page = page_param
@@ -40,19 +44,47 @@ module Admin
       end
     end
 
-    # CSV import: columns "product_id,oe_number" (header optional). One row per
-    # OE number; rows already present are skipped, invalid rows are reported.
+    # CSV import: columns "product_id,oe_number". One row per OE number; rows
+    # already present are skipped, invalid rows are reported.
     def import
       if params[:csv_file].blank? && params[:csv_raw_text].blank?
         return redirect_to admin_oe_numbers_path, alert: t("admin.oe_numbers.choose_file_or_paste")
       end
 
-      csv_content = params[:csv_file].present? ? params[:csv_file].read : params[:csv_raw_text]
+      csv_content = read_csv_payload
+      if csv_content.bytesize > MAX_CSV_BYTES
+        return redirect_to admin_oe_numbers_path, alert: "CSV file exceeds the 10 MB upload limit."
+      end
+
+      added, skipped, errors = import_oe_rows(csv_content)
+      redirect_after_import(added, skipped, errors)
+    rescue CSV::MalformedCSVError => e
+      redirect_to admin_oe_numbers_path, alert: "Malformed CSV: #{e.message}"
+    end
+
+    def sample_template
+      csv_data = CSV.generate(headers: true) do |csv|
+        csv << %w[product_id oe_number]
+        csv << ["gid://shopify/Product/8192019283001", "51372-TG7-A01"]
+        csv << ["gid://shopify/Product/8192019283002", "1806-C41-A00"]
+        csv << ["gid://shopify/Product/8192019283006", "H11-9005-UNIV"]
+      end
+      send_data csv_data, filename: "oe_numbers_template.csv", type: "text/csv"
+    end
+
+    private
+
+    def read_csv_payload
+      raw = params[:csv_file].present? ? params[:csv_file].read : params[:csv_raw_text]
+      BulkFitmentImporter.normalize(raw)
+    end
+
+    def import_oe_rows(csv_content)
       added = 0
       skipped = 0
       errors = []
 
-      CSV.parse(csv_content, headers: true) do |row|
+      CSV.parse(csv_content, headers: true, header_converters: ->(h) { h.to_s.strip.downcase }) do |row|
         product_id = row["product_id"].to_s.strip
         oe_number = row["oe_number"].to_s.strip
         next if product_id.blank? || oe_number.blank?
@@ -67,26 +99,19 @@ module Admin
         end
       end
 
+      [added, skipped, errors]
+    end
+
+    def redirect_after_import(added, skipped, errors)
       if errors.any?
         redirect_to admin_oe_numbers_path,
-                    alert: t("admin.oe_numbers.import_partial", added: added, skipped: skipped, errors: errors.first(5).join("; "))
+                    alert: t("admin.oe_numbers.import_partial",
+                             added: added, skipped: skipped, errors: errors.first(5).join("; "))
       else
         redirect_to admin_oe_numbers_path,
                     notice: t("admin.oe_numbers.import_success", added: added, skipped: skipped)
       end
     end
-
-    def sample_template
-      csv_data = CSV.generate(headers: true) do |csv|
-        csv << %w[product_id oe_number]
-        csv << ["gid://shopify/Product/8192019283001", "51372-TG7-A01"]
-        csv << ["gid://shopify/Product/8192019283002", "1806-C41-A00"]
-        csv << ["gid://shopify/Product/8192019283006", "H11-9005-UNIV"]
-      end
-      send_data csv_data, filename: "oe_numbers_template.csv", type: "text/csv"
-    end
-
-    private
 
     def oe_number_params
       params.require(:oe_number).permit(:product_id, :oe_number)
