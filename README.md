@@ -24,6 +24,10 @@
 [![Ruby 3.4.11](https://img.shields.io/badge/ruby-3.4.11-CC342D?logo=ruby&logoColor=white)](.ruby-version)
 [![Rails 7.2](https://img.shields.io/badge/rails-7.2-D30001?logo=rubyonrails&logoColor=white)](Gemfile)
 [![License: MIT](https://img.shields.io/github/license/muhib-karim/vehicle-selector-pro?color=brightgreen)](LICENSE)
+[![Total Downloads](https://img.shields.io/github/downloads/muhib-karim/vehicle-selector-pro/total?style=for-the-badge&color=22C55E&label=Total%20Downloads)](https://github.com/muhib-karim/vehicle-selector-pro/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/muhib-karim/vehicle-selector-pro?style=for-the-badge&color=FBBF24&label=Stars)](https://github.com/muhib-karim/vehicle-selector-pro/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/muhib-karim/vehicle-selector-pro?style=for-the-badge&color=38BDF8&label=Forks)](https://github.com/muhib-karim/vehicle-selector-pro/network/members)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E)](https://buymeacoffee.com/muhib.karim)
 
 [Project report](https://muhib-karim.github.io/vehicle-selector-pro/) · [Demo videos](https://muhib-karim.github.io/vehicle-selector-pro/demo/videos.html) · [Interactive walkthrough](https://muhib-karim.github.io/vehicle-selector-pro/demo/index.html) · [Architecture diagram](https://muhib-karim.github.io/vehicle-selector-pro/architecture.html) · [Changelog](CHANGELOG.md)
 
@@ -319,7 +323,17 @@ See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md) for the full tree.
 
 ## Support
 
-[Open an issue](https://github.com/muhib-karim/vehicle-selector-pro/issues) · [Buy me a coffee on Ko-fi](https://ko-fi.com/ai_dev_2024)
+<p align="center">
+  If <strong>Vehicle Selector Pro</strong> saves you time, consider supporting ongoing development:
+</p>
+<p align="center">
+  <a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48">
+  </a>
+</p>
+
+<p align="center"><a href="https://github.com/muhib-karim/vehicle-selector-pro/issues">Open an issue</a></p>
+
 
 ## License
 
